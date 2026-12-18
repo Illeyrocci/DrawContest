@@ -1,0 +1,35 @@
+package DrawingControls
+
+import Framehandle
+
+// Reserve the top strip for Warcraft's resource bar.
+constant LEFT = 0.
+constant TOP = 0.56
+constant HEIGHT = 0.028
+
+// A focused glue button can consume ability hotkeys. Release it on the
+// clicking client before the action can disable the button or return early.
+public function releaseClickFocus()
+    if GetLocalPlayer() == GetTriggerPlayer()
+        BlzGetTriggerFrame().releaseKeyboardFocus()
+
+function drawingButton(string key, int context, real left, real width, code onClick) returns framehandle
+    let control = BlzCreateFrameByType("GLUETEXTBUTTON", key, GAME_UI, "ScriptDialogButton", context)
+    BlzFrameSetSize(control, width, HEIGHT)
+    BlzFrameSetAbsPoint(control, FRAMEPOINT_TOPLEFT, left, TOP)
+    let click = CreateTrigger()
+    BlzTriggerRegisterFrameEvent(click, control, FRAMEEVENT_CONTROL_CLICK)
+    TriggerAddAction(click, function releaseClickFocus)
+    TriggerAddAction(click, onClick)
+    return control
+
+public function createRaceButton(code onClick) returns framehandle
+    let control = drawingButton("RaceCheck", 61, LEFT, 0.112, onClick)
+    BlzFrameSetVisible(control, false)
+    return control
+
+public function positionStandings()
+    let board = BlzGetFrameByName("Multiboard", 0)
+    if board != null
+        BlzFrameClearAllPoints(board)
+        BlzFrameSetAbsPoint(board, FRAMEPOINT_TOPRIGHT, 0.78, 0.525)

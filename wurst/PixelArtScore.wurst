@@ -1,0 +1,7 @@
+package PixelArtScore
+
+import public PixelArtClassifier
+
+// Read-only, synchronous comparison of two 60x60 grids (0xRRGGBB, top row first).
+// Implemented in lua/pre_score.lua. Both grids remain owned by the caller.
+public native scorePixelArt(PixelGrid reference, PixelGrid drawing) returns int

@@ -1,0 +1,20 @@
+{
+  "categories": 1800,
+  "languages": [
+    "kr",
+    "ru",
+    "es",
+    "it",
+    "fr",
+    "de"
+  ],
+  "category_translations": 10800,
+  "colors": 13,
+  "color_translations": 78,
+  "blank_translations": 6,
+  "reviewed_sense_overrides": 91,
+  "runtime_network_calls": 0,
+  "vocabulary_sha256": "cd44c464d7b56e1cb182745739fb59e63e595fe4eb4b815f6065c85a2f738ec8",
+  "java_source_sha256": "a3076c71e4daad3f9c0553e3bda09f5956eecaf1461562b9a19678e1108731c2",
+  "source": "Machine-translated noun glossary with reviewed object-sense overrides; generation is development-only"
+}

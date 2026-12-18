@@ -1,0 +1,204 @@
+package DrawingRace
+
+import Locale
+import DrawingControls
+import PixelArtClassifier
+
+native paRaceTarget(int previous) returns int
+native paRacePrompt(string word)
+native paHideRacePrompt()
+native paPending(player who) returns boolean
+native paClear(player who)
+
+constant SLOTS = 8
+constant GOLD = "|cffffcc55"
+constant GREEN = "|cff88ff66"
+constant MUTED = "|cffaaaaaa"
+public boolean raceActive = false
+int targetCategory = -1
+int previousCategory = -1
+multiboard standings
+trigger raceDepartures
+framehandle checkButton
+int finishCount = 0
+int array finishOrder
+int array place
+boolean array entered
+boolean array departed
+string array names
+int array lastCategory
+
+function raceCell(int row, int col, string value)
+    let cell = MultiboardGetItem(standings, row, col)
+    MultiboardSetItemValue(cell, value)
+    MultiboardReleaseItem(cell)
+
+function raceRow(int row, int slot)
+    var rank = MUTED + "—|r"
+    var word = "—"
+    if lastCategory[slot] > 0
+        word = raceWord(lastCategory[slot] - 2)
+    if place[slot] > 0
+        rank = GOLD + I2S(place[slot]) + "|r"
+        word = GREEN + word + "|r"
+    else if departed[slot]
+        word = MUTED + dcText("leftGame") + "|r"
+    raceCell(row, 0, names[slot])
+    raceCell(row, 1, word)
+    raceCell(row, 2, rank)
+
+function refreshStandings()
+    // Finishers keep their positions. Others follow in player-slot order.
+    int row = 1
+    for i = 1 to finishCount
+        raceRow(row, finishOrder[i])
+        row++
+    for slot = 0 to SLOTS - 1
+        if entered[slot] and place[slot] == 0
+            raceRow(row, slot)
+            row++
+
+public function raceWinner() returns int
+    if raceActive and finishCount > 0
+        return finishOrder[1]
+    return -1
+
+public function canRace(player who) returns boolean
+    let slot = GetPlayerId(who)
+    return raceActive and entered[slot] and not departed[slot] and place[slot] == 0
+
+public function clearClassification(player who)
+    paClear(who)
+    if canRace(who)
+        lastCategory[GetPlayerId(who)] = 0
+        refreshStandings()
+
+function onRaceLeave()
+    if not raceActive
+        return
+    let who = GetTriggerPlayer()
+    let slot = GetPlayerId(who)
+    departed[slot] = true
+    if place[slot] == 0
+        paClear(who)
+        refreshStandings()
+
+// Only the synchronized classification receiver calls this. Never assign ranks
+// from the local worker or compare translated labels or foreground colors.
+public function recordRaceResult(player who, int category)
+    if not canRace(who)
+        return
+    let slot = GetPlayerId(who)
+    lastCategory[slot] = category + 2
+    if category == targetCategory
+        finishCount++
+        place[slot] = finishCount
+        finishOrder[finishCount] = slot
+        DisplayTimedTextToPlayer(who, 0., 0., 6., GOLD + dcText("rank") + " — " + I2S(finishCount) + "|r")
+    refreshStandings()
+
+public function registerRaceButton(code onClick)
+    checkButton = createRaceButton(onClick)
+
+// Local presentation only. Polling also covers cancellation and sync timeouts.
+int shownState = 0
+public function refreshRaceButton()
+    if not raceActive
+        return
+    let who = GetLocalPlayer()
+    int state = 1
+    if not entered[GetPlayerId(who)]
+        return
+    if not canRace(who)
+        state = 3
+    else if paPending(who)
+        state = 2
+    if state == shownState
+        return
+    shownState = state
+    BlzFrameSetVisible(checkButton, true)
+    BlzFrameSetEnable(checkButton, state == 1)
+    if state == 3
+        BlzFrameSetText(checkButton, dcText("done"))
+    else if state == 2
+        BlzFrameSetText(checkButton, dcText("checking"))
+    else
+        BlzFrameSetText(checkButton, dcText("check"))
+
+// Reveal the task during the introduction, but do not yet allow submissions.
+public function prepareRace()
+    if targetCategory >= 0
+        return
+    targetCategory = paRaceTarget(previousCategory)
+    previousCategory = targetCategory
+    paRacePrompt(raceWord(targetCategory))
+
+// Tear down the race while keeping the registered canvases and input button.
+public function stopRace()
+    raceActive = false
+    targetCategory = -1
+    paHideRacePrompt()
+    if raceDepartures != null
+        DestroyTrigger(raceDepartures)
+        raceDepartures = null
+    if standings != null
+        MultiboardDisplay(standings, false)
+        DestroyMultiboard(standings)
+        standings = null
+    if checkButton != null
+        BlzFrameSetVisible(checkButton, false)
+    shownState = 0
+    finishCount = 0
+    for slot = 0 to SLOTS - 1
+        paClear(Player(slot))
+        place[slot] = 0
+        entered[slot] = false
+        departed[slot] = false
+        lastCategory[slot] = 0
+
+public function startRace()
+    if raceActive
+        return
+    prepareRace()
+    raceActive = true
+    raceDepartures = CreateTrigger()
+    TriggerAddAction(raceDepartures, function onRaceLeave)
+    int count = 0
+    for slot = 0 to SLOTS - 1
+        let who = Player(slot)
+        if GetPlayerSlotState(who) == PLAYER_SLOT_STATE_PLAYING and GetPlayerController(who) == MAP_CONTROL_USER and not IsPlayerObserver(who)
+            // A command started during voting must never score in the race.
+            paClear(who)
+            entered[slot] = true
+            names[slot] = GetPlayerName(who)
+            lastCategory[slot] = 0
+            count++
+            TriggerRegisterPlayerEvent(raceDepartures, who, EVENT_PLAYER_LEAVE)
+    standings = CreateMultiboard()
+    MultiboardSetColumnCount(standings, 3)
+    MultiboardSetRowCount(standings, count + 1)
+    MultiboardSetItemsStyle(standings, true, false)
+    for row = 0 to count
+        for col = 0 to 2
+            let cell = MultiboardGetItem(standings, row, col)
+            if col == 0
+                MultiboardSetItemWidth(cell, 0.112)
+            else if col == 1
+                MultiboardSetItemWidth(cell, 0.156)
+            else
+                MultiboardSetItemWidth(cell, 0.047)
+            MultiboardReleaseItem(cell)
+    refreshRaceText()
+    MultiboardDisplay(standings, true)
+    MultiboardMinimize(standings, false)
+    positionStandings()
+    refreshRaceButton()
+
+function refreshRaceText()
+    let task = raceWord(targetCategory)
+    MultiboardSetTitleText(standings, GOLD + dcText("race") + "|r   " + dcText("draw") + " «" + task + "»")
+    raceCell(0, 0, GOLD + dcText("player") + "|r")
+    raceCell(0, 1, GOLD + dcText("word") + "|r")
+    raceCell(0, 2, GOLD + dcText("place") + "|r")
+    refreshStandings()
+

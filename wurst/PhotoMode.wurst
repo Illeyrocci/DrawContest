@@ -1,0 +1,14 @@
+package PhotoMode
+
+import PixelArtClassifier
+
+public native photoStart(code intro)
+public native photoStop()
+public native photoRegister(code resetBoards, code capture, code celebrate, code restart)
+public native photoNext(player who)
+public native photoFrozen() returns boolean
+public native photoInputBlocked(player who) returns boolean
+public native photoBeginScoring()
+public native photoSlot() returns int
+public native photoSetDrawing(PixelGrid drawing)
+public native photoResults()

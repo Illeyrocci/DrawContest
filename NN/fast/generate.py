@@ -1,0 +1,97 @@
+"""Reuse the original Wurst flood fill, color thresholds and Unicode dictionary."""
+from pathlib import Path
+from textwrap import indent
+import json, re, struct
+base=Path(__file__).resolve().parents[2]
+s=(base/'NN/wurst-offline/PixelArtClassifier.wurst').read_text(encoding='utf8')
+def part(start,end):return s[s.index(start):s.index(end,s.index(start))].strip()
+helpers=part('function smaller(', 'int array rgb')
+colors=part('function colorIndex(', 'function tint(')
+fields=part('int array rgb','function edge(')
+fields=re.sub(r'(\w+ array) (\w+) // size (\d+)',r'\1[\3] \2',fields)
+fields=fields.replace('int x0\nint x1\nint y0\nint y1\n','')
+subject=part('function edge(', '    x0 = 59')
+subject=subject[:subject.index('function subject')]+'function subject() returns boolean\n    '+subject[subject.index('int best = 0'):]
+subject=subject[:subject.index('        let y = i div 60')]+'        '+subject[subject.index('bg[i] = false'):]
+subject=subject.replace('while k < tail','while k < tail\n        if k mod 256 == 0\n            paCheckpoint()')
+subject+='\n    return tail < 3600'
+methods=fields+'\nint category\nint colorId\n\n'+subject+'\n\n'+part('function tint()', '// Contiguous')
+methods=methods.replace('for i = 0 to 3599','for i = 0 to 3599\n        if i mod 256 == 0\n            paCheckpoint()')
+language=part('function languageIndex(', 'public function classify(')
+language=language.replace('trimLower(language)','StringCase(language, false)').replace('names[winner]','englishNames[winner]').replace('dictionary[winner]','winner').replace(' or winner < 0','')
+language=re.sub(r'    fail\(.*\)\n','',language)
+# Distinguish separate classifier outputs which share a Russian translation.
+# Keep the desktop dictionary and normal chat verdicts unchanged.
+aliases = {
+    'lettuce':'листовой салат', 'cupcake':'капкейк', 'muffin':'маффин',
+    'candy cane':'леденец-трость', 'parasol':'зонт от солнца',
+    'castle':'крепостной замок', 'lock':'дверной замок',
+    'stairs':'ступени', 'ladder':'приставная лестница', 'hot air balloon':'аэростат',
+    'desk':'письменный стол', 'crayon':'восковой мелок',
+    'trumpet':'духовая труба', 'mallet':'киянка', 'checkerboard':'шашечная доска',
+    'fishbowl':'круглый аквариум', 'wagon':'повозка', 'drawer':'выдвижной ящик'
+}
+def strings(key):
+    return json.JSONDecoder().raw_decode(s.split('string array '+key+' = ')[1])[0]
+english, translated = strings('englishNames'), strings('localNames')
+model=(base/'NN/fast/sketch.bin').read_bytes()
+classes=struct.unpack_from('<' + str(struct.unpack_from('<I',model)[0]) + 'H',model,4)
+# Keep each playable category distinguishable for every viewer.
+overrides=[
+ {'smiley face':'미소 짓는 얼굴','bridge':'교량','globe':'지구본','ship':'선박','zucchini':'애호박','top hat':'실크해트','crate':'나무 상자','notebook':'공책','mallet':'나무망치'},
+ aliases,
+ {'chandelier':'lámpara de araña','pie':'tarta de masa','sombrero':'sombrero mexicano','wreath':'corona de flores','bulldozer':'topadora','boat':'bote','sail':'vela de barco','lantern':'farol','bucket':'balde','crate':'cajón de madera','checkerboard':'tablero de damas','bagel':'rosquilla de pan','muffin':'muffin sin cobertura','smoothie':'batido de frutas','diving board':'trampolín de piscina','binder':'archivador de anillas','marker':'rotulador','bookmark':'marcapáginas','scoreboard':'marcador deportivo'},
+ {'pie':'crostata','suit':'abito completo','mop':'mocio','checkerboard':'damiera','fishbowl':'boccia per pesci','trampoline':'tappeto elastico','pliers':'pinze da lavoro'},
+ {'pacifier':'tétine','wreath':'couronne de fleurs','jar':'bocal','shopping cart':'chariot de courses','trombone':'trombone à coulisse','wrench':'clé de serrage','sail':'voile de bateau','spotlight':'projecteur de scène','pliers':'pince multiprise','file cabinet':'meuble à dossiers','barbell':'barre à disques'},
+ {'genie':'Flaschengeist','lettuce':'Kopfsalat','pie':'Pastete','lock':'Türschloss','dice':'Spielwürfel','mallet':'Holzhammer','checkerboard':'Damebrett','tongs':'Greifzange'}
+]
+for lang,fixes in enumerate(overrides):
+    for key,label in fixes.items():
+        translated[english.index(key)*6+lang]=label
+    words=[translated[i*6+lang] for i in classes]
+    assert len(set(words))==len(classes) and all(words), (lang,[w for w in words if words.count(w)>1])
+assert len(set(english[i] for i in classes))==len(classes)
+start=s.index('string array localNames = ')+len('string array localNames = ')
+end=start+json.JSONDecoder().raw_decode(s[start:])[1]
+s=s[:start]+'[\n'+',\n'.join('    '+json.dumps(translated[i:i+6],ensure_ascii=False)[1:-1] for i in range(0,len(translated),6))+'\n]'+s[end:]
+race_names='''public function raceWord(int category) returns string
+    let lang = languageIndex(dcLang())
+    if category < 0
+        if lang == 1
+            return "Пусто"
+        return verdict(-1, 0, lang)
+    if lang < 0
+        return englishNames[category]
+    return localNames[category * 6 + lang]
+'''
+result="""// Generated by NN/fast/generate.py
+package PixelArtClassifier
+import Locale
+
+native paCheckpoint()
+native paInput(int index, int pixel)
+native paPredict(int canvas) returns int
+
+"""+helpers+'\n\n'+colors+'\n\npublic class PixelGrid\n'+indent(methods,'    ')+'\n\n'+language+"""
+
+public function localizedVerdict(int category, int colorId, string language) returns string
+    return verdict(category, colorId, languageIndex(language))
+
+public function classify(PixelGrid grid, string language) returns string
+    if not grid.subject()
+        grid.category = -1
+        grid.colorId = 0
+    else
+        grid.colorId = grid.tint()
+        for i = 0 to 3599
+            paInput(i, grid.rgb[i])
+        grid.category = paPredict(grid.canvas)
+    return localizedVerdict(grid.category, grid.colorId, language)
+
+public function classify(PixelGrid grid) returns string
+    return classify(grid, "en")
+
+"""+race_names+'\n'+s[s.index('string array languages ='):]
+(base/'wurst/PixelArtClassifier.wurst').write_text(result,encoding='utf8')
+
+

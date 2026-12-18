@@ -1,0 +1,18 @@
+_build
+wurst.dependencies
+/.vscode
+compiled.lua.txt
+
+# Separate repository: https://github.com/Illeyrocci/DrawPhotos
+DrawPhoto/
+
+# Local Python toolchain, datasets and training caches
+NN/build/
+**/__pycache__/
+*.pyc
+
+# Weights, archives and jars above GitHub's file size limit
+*.safetensors
+NN/*.zip
+NN/**/*.jar
+**/pixelart.bin

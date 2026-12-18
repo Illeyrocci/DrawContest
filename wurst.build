@@ -1,0 +1,17 @@
+---
+projectName: "Draw Contest"
+dependencies:
+- https://github.com/wurstscript/wurstStdlib2
+- https://github.com/Frotty/wurst-table-layout
+buildMapData:
+  name: "Draw Contest"
+  fileName: "Draw Contest"
+  author: "Illeyrocci#2517"
+  scenarioData:
+    description: |-
+      A map where you can compete with other players in drawing skill using any of 16,777,216 colors. There is a mode with AI right inside the map, and a mode that lets you load any of your own photos as a template!
+      The map is translated into 7 languages!
+      For questions and suggestions, write to illeyrocci on Discord.
+    suggestedPlayers: "Any"
+scriptMode: LUA
+wc3Patch: v3.0.1

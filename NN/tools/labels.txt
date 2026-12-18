@@ -1,0 +1,31 @@
+# General categories. Optional = phrase disambiguates the text encoder prompt.
+dog,cat,fox,wolf,rabbit,mouse=mouse animal,rat,hamster,guinea pig,squirrel,chipmunk,hedgehog,porcupine,otter,beaver,raccoon,badger,skunk,ferret,mole=mole animal,bat=bat animal,sloth
+horse,donkey,zebra,unicorn,camel,cow,bull,pig,sheep,goat,llama,deer,moose,bison,rhinoceros,hippopotamus,elephant,giraffe,kangaroo,koala,panda,red panda,bear,lion,tiger,leopard,cheetah,monkey,gorilla,lemur
+bird,eagle,owl,crow,parrot,penguin,flamingo,peacock,swan,goose,duck,chicken,rooster,chick=baby chick,turkey=turkey bird,dove,pigeon,hummingbird,ostrich
+snake,lizard,crocodile,turtle,frog,chameleon,dinosaur,dragon,snail,slug,worm
+fish,shark,whale,dolphin,seal=seal animal,walrus,octopus,squid,jellyfish,starfish,crab,lobster,shrimp,seahorse,stingray,seashell,coral
+butterfly,moth,bee,ant,spider,spider web,scorpion,ladybug,beetle,caterpillar,dragonfly,grasshopper,mosquito,fly=housefly
+# Fantasy, characters, body and expression
+person,man,woman,baby,stick figure,couple,crowd,face=human face,smiley face,sad face,angry face,crying face,laughing face,winking face,poop,clown,ghost,alien,robot,monster,slime=slime monster,zombie,vampire,werewolf,skeleton,skull,devil,angel,mermaid,fairy,witch,wizard,elf,dwarf=fantasy dwarf,troll,goblin,knight,king,queen,princess,pirate,ninja,samurai,superhero,astronaut,cowboy,detective,police officer,firefighter,doctor,nurse,chef,farmer,singer,dancer
+eye,ear,nose,mouth,lips,tongue,tooth,teeth,brain,anatomical heart,lungs,bone,foot,leg,arm,hand,fist,thumbs up,thumbs down,middle finger,peace sign,pointing finger,mustache,beard,hair,ass=human buttocks,dick=penis,breasts,vulva
+# Natural world
+tree,palm tree,pine tree,christmas tree,tree stump,log=wooden log,leaf,clover,grass,flower,rose,sunflower,tulip,bouquet,bush,cactus,potted plant,mushroom,seedling,bamboo,wheat,cornfield,forest,meadow,farm,garden
+rock,mountain,hill,volcano,cave,desert,island,beach,ocean,wave=ocean wave,river,lake,waterfall,landscape,sunset,night sky,cloud,rain,snow,snowflake,snowman,rainbow,tornado,lightning bolt,fire,campfire,water drop,ice cube,sun,moon,star=five pointed star,planet,earth=planet earth,galaxy,comet,meteor,black hole
+# Food
+apple,banana,pear,orange=orange fruit,lemon,lime=lime fruit,pineapple,watermelon,melon,grapes,cherries,strawberry,raspberry,blueberries,peach,plum,kiwi=kiwi fruit,coconut,mango,avocado
+tomato,carrot,potato,corn=corn on the cob,broccoli,cucumber,onion,garlic,chili pepper,bell pepper,eggplant,lettuce,pumpkin,jack o lantern,peanut,acorn
+bread,toast,croissant,pretzel,cheese,egg,fried egg,bacon,steak,chicken leg,sausage,hot dog,hamburger,sandwich,pizza,french fries,taco,burrito,sushi,rice ball,noodles,soup,salad,spaghetti
+cake,cupcake,pie,cookie,donut,ice cream,popsicle,candy,lollipop,chocolate bar,honey jar,pancakes,waffle
+coffee=coffee cup,tea=teacup,milk carton,juice box,soda can,water bottle,beer mug,wine glass,cocktail
+# Objects and clothing
+hat,baseball cap,top hat,crown,helmet,glasses,sunglasses,mask=face mask,scarf,tie=necktie,shirt,hoodie,jacket,dress,skirt,pants,shorts,underwear,sock,shoe,boot,glove,handbag,backpack,suitcase,umbrella,watch=wristwatch,ring=finger ring,necklace,earring,bow=decorative ribbon bow
+house,apartment building,skyscraper,city=city skyline,castle,tower,lighthouse,church,temple,pyramid,windmill,barn,factory,hospital,school,shop,igloo,tent,bridge,fountain,statue,wall=brick wall,fence,gate,door,window,roof,chimney,stairs,ladder,road,railroad tracks,traffic light,stop sign,street lamp,bench,mailbox,fire hydrant,gravestone,graveyard
+car,taxi,bus,truck,ambulance,fire truck,police car,tractor,excavator,train,bicycle,motorcycle,scooter,skateboard,roller skate,boat,sailboat,ship,submarine,airplane,helicopter,rocket=space rocket,spaceship,ufo=flying saucer,hot air balloon,parachute,wheel,anchor,steering wheel
+bed,chair,couch,table,desk,shelf,wardrobe,mirror,clock,alarm clock,lamp,light bulb,candle,flashlight,fireplace,fan=electric fan,fridge,oven,microwave,washing machine,toilet,bathtub,shower,sink,soap,toothbrush,comb,hair dryer,broom,bucket,trash can,toilet paper,plunger
+bottle,jar,cup,plate,bowl,fork,spoon,teapot,frying pan,pot=cooking pot,vase,basket,box=cardboard box,gift=wrapped present,balloon,teddy bear,doll,puzzle piece,toy brick,rubber duck,kite,yo yo,ball,soccer ball,basketball,baseball,tennis ball,tennis racket,bowling pin,trophy,medal,dice,chess piece,playing card,dartboard
+book,scroll=paper scroll,newspaper,notebook,paper,letter=envelope,pencil,pen,paintbrush,paint palette,crayon,scissors,ruler,paper clip,calendar,map,compass,magnifying glass,binoculars,telescope,microscope,test tube,pill,syringe,bandage,thermometer
+computer,laptop,keyboard=computer keyboard,computer mouse,smartphone,telephone,camera,television,radio,printer,floppy disk,cd=compact disc,game controller,arcade machine,headphones,microphone,speaker=audio speaker,battery,plug=electric plug,gear=cogwheel,magnet
+guitar,piano,violin,trumpet,drum,saxophone,flute,music note,bell
+hammer,wrench,screwdriver,shovel,pickaxe,axe,saw,drill,nail=metal nail,screw,chain,lock=padlock,key,rope,shield,sword,dagger,arrow=arrow symbol,bomb=cartoon bomb,magic wand,potion=potion bottle,treasure chest,coin,money bag,banknote,credit card,diamond=diamond gemstone,crystal,barrel,torch,lantern
+# Symbols
+heart=heart symbol,broken heart,heart with arrow,circle,square,triangle,rectangle,cube,sphere,spiral,cross,check mark,x mark,question mark,exclamation mark,infinity symbol,yin yang,peace symbol,hashtag,dollar sign,plus sign,equals sign,smiley emoji=emoji with heart eyes,speech bubble,thought bubble,flag,rainbow flag,paw print,footprint,handprint,cursor=mouse pointer,loading icon,wifi symbol,recycling symbol,barcode,qr code,maze,checkerboard,stripes,lettering=alphabet letters,number=written digit

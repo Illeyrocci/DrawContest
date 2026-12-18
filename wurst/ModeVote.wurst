@@ -1,0 +1,222 @@
+package ModeVote
+
+import Locale
+import Framehandle
+import DrawingControls
+import RoundIntro
+import PhotoMode
+import CreativeMode
+
+constant OPTION_COUNT = 3
+constant SLOT_COUNT = 8
+constant SECONDS = 20
+constant GOLD = "|cffffcc55"
+constant GREEN = "|cff88ff66"
+constant TITLES = ["repeatMode", "creative", "race"]
+
+function voteDescription(int mode) returns string
+    if mode == 1
+        return GOLD + dcText("desc1")
+    if mode == 2
+        return GOLD + dcText("desc2")
+    return GOLD + dcText("desc3")
+
+// Modes are numbered 1..3. Zero is reserved for an uncast vote.
+public int votedMode = 0
+int array ballot
+int array totals
+boolean array eligible
+int remaining = 0
+int decidingSlot = -1
+framehandle voteHeader
+framehandle countdown
+framehandle tieLabel
+framehandle timeBar
+framehandle array panels
+framehandle array options
+framehandle array counters
+framehandle array choiceMarks
+timer voteTimer
+trigger voteClicks
+trigger voteLeaves
+
+function photoIntro()
+    startRoundIntro(1)
+
+function creativeIntro()
+    startRoundIntro(2)
+
+function votePanel(real x, real y, real w, real h, int context) returns framehandle
+    let panel = BlzCreateFrame("EscMenuBackdrop", GAME_UI, 3, context)
+    BlzFrameSetSize(panel, w, h)
+    BlzFrameSetAbsPoint(panel, FRAMEPOINT_TOP, x, y)
+    return panel
+
+function voteText(framehandle panel, string key, real x, real y, real w, real h, real scale, textaligntype align, string content) returns framehandle
+    let label = BlzCreateFrameByType("TEXT", key, panel, "", 0)
+    BlzFrameSetScale(label, scale)
+    BlzFrameSetSize(label, w / scale, h / scale)
+    // Relative offsets use the label's scale. Keep the clock against the right border.
+    if align == TEXT_JUSTIFY_RIGHT
+        BlzFrameSetPoint(label, FRAMEPOINT_TOPRIGHT, panel, FRAMEPOINT_TOPRIGHT, -x / scale, -y / scale)
+    else
+        BlzFrameSetPoint(label, FRAMEPOINT_TOPLEFT, panel, FRAMEPOINT_TOPLEFT, x / scale, -y / scale)
+    BlzFrameSetTextAlignment(label, TEXT_JUSTIFY_TOP, align)
+    BlzFrameSetEnable(label, false)
+    BlzFrameSetText(label, content)
+    return label
+
+function voteLine(framehandle panel, string key, real x, real y, real width, int tint) returns framehandle
+    let line = BlzCreateFrameByType("BACKDROP", key, panel, "", 0)
+    BlzFrameSetTexture(line, "grid\\white.tga", 0, true)
+    BlzFrameSetVertexColor(line, tint)
+    BlzFrameSetSize(line, width, 0.002)
+    BlzFrameSetPoint(line, FRAMEPOINT_TOPLEFT, panel, FRAMEPOINT_TOPLEFT, x, -y)
+    return line
+
+function createVoteOption(int mode)
+    let key = "DrawContestVote" + I2S(mode)
+    let panel = votePanel(0.4 + (mode - 2) * 0.244, 0.422, 0.240, 0.260, 50 + mode)
+    panels[mode] = panel
+    let modeButton = BlzCreateFrameByType("GLUETEXTBUTTON", key + "Button", panel, "ScriptDialogButton", 50 + mode)
+    options[mode] = modeButton
+    BlzFrameSetSize(modeButton, 0.204, 0.040)
+    BlzFrameSetPoint(modeButton, FRAMEPOINT_TOP, panel, FRAMEPOINT_TOP, 0., -0.018)
+    counters[mode] = voteText(panel, key + "Count", 0.019, 0.064, 0.202, 0.019, 1.05, TEXT_JUSTIFY_CENTER, "")
+    choiceMarks[mode] = voteLine(panel, key + "Mark", 0.022, 0.085, 0.196, BlzConvertColor(255, 133, 235, 87))
+    voteText(panel, key + "Info", 0.022, 0.099, 0.196, 0.143, 1.05, TEXT_JUSTIFY_LEFT, voteDescription(mode))
+
+function updateVoteClock()
+    var shade = GOLD
+    if remaining <= 5
+        shade = "|cffff7744"
+    BlzFrameSetText(countdown, shade + I2S(remaining) + " " + dcText("sec") + "|r")
+    BlzFrameSetSize(timeBar, 0.684 * remaining / SECONDS, 0.002)
+
+function updateTieLabel()
+    if decidingSlot >= 0
+        BlzFrameSetText(tieLabel, dcText("tie") + "|cff74aaff" + GetPlayerName(Player(decidingSlot)) + "|r")
+    else
+        BlzFrameSetText(tieLabel, dcText("left"))
+
+function refreshVote()
+    for mode = 1 to OPTION_COUNT
+        totals[mode] = 0
+    for i = 0 to SLOT_COUNT - 1
+        if eligible[i] and ballot[i] > 0
+            totals[ballot[i]]++
+    // Only presentation varies per client. Frame events and counts are shared.
+    let me = GetPlayerId(GetLocalPlayer())
+    for mode = 1 to OPTION_COUNT
+        let picked = ballot[me] == mode
+        var title = dcText(TITLES[mode - 1])
+        var tally = dcText("votes") + "  " + GOLD + I2S(totals[mode]) + "|r"
+        if picked
+            title = GREEN + title + "|r"
+            tally = GREEN + dcText("choice") + "|r     " + tally
+        BlzFrameSetText(options[mode], title)
+        BlzFrameSetText(counters[mode], tally)
+        BlzFrameSetVisible(choiceMarks[mode], picked)
+
+function onVoteClick()
+    let slot = GetPlayerId(GetTriggerPlayer())
+    if remaining <= 0 or not eligible[slot]
+        return
+    let modeButton = BlzGetTriggerFrame()
+    for mode = 1 to OPTION_COUNT
+        if modeButton == options[mode]
+            if ballot[slot] != mode
+                ballot[slot] = mode
+                refreshVote()
+            return
+
+function onVoteLeave()
+    let slot = GetPlayerId(GetTriggerPlayer())
+    eligible[slot] = false
+    ballot[slot] = 0
+    if slot == decidingSlot
+        decidingSlot = -1
+        updateTieLabel()
+    refreshVote()
+
+function voteWinner() returns int
+    int best = 1
+    boolean tied = false
+    for mode = 2 to OPTION_COUNT
+        if totals[mode] > totals[best]
+            best = mode
+            tied = false
+        else if totals[mode] == totals[best]
+            tied = true
+    // A tie for first gives the host the decision, even if their vote ranked third.
+    if tied and decidingSlot >= 0
+        let preferred = ballot[decidingSlot]
+        if preferred > 0
+            return preferred
+    return best
+
+function advanceVote()
+    remaining--
+    if remaining > 0
+        updateVoteClock()
+        return
+    votedMode = voteWinner()
+    PauseTimer(voteTimer)
+    DestroyTimer(voteTimer)
+    DestroyTrigger(voteClicks)
+    DestroyTrigger(voteLeaves)
+    BlzFrameSetVisible(voteHeader, false)
+    for mode = 1 to OPTION_COUNT
+        BlzFrameSetVisible(panels[mode], false)
+    if votedMode == 1
+        photoStart(function photoIntro)
+    if votedMode == 2
+        creativeStart(function creativeIntro)
+    if votedMode == 3
+        startRoundIntro(votedMode)
+
+public function startModeVote()
+    if remaining > 0 or votedMode != 0
+        return
+    photoStop()
+    remaining = SECONDS
+    if voteHeader == null
+        voteHeader = votePanel(0.4, 0.52, 0.728, 0.094, 50)
+        voteText(voteHeader, "DrawContestVoteTitle", 0.022, 0.018, 0.37, 0.024, 1.38, TEXT_JUSTIFY_LEFT, GOLD + dcText("choose") + "|r")
+        countdown = voteText(voteHeader, "DrawContestVoteClock", 0.022, 0.018, 0.14, 0.024, 1.38, TEXT_JUSTIFY_RIGHT, "")
+        voteText(voteHeader, "DrawContestVoteHint", 0.022, 0.047, 0.36, 0.019, 1., TEXT_JUSTIFY_LEFT, dcText("change"))
+        tieLabel = voteText(voteHeader, "DrawContestVoteTie", 0.022, 0.047, 0.321, 0.019, 1., TEXT_JUSTIFY_RIGHT, "")
+        timeBar = voteLine(voteHeader, "DrawContestVoteTime", 0.022, 0.072, 0.684, BlzConvertColor(255, 242, 191, 82))
+        for mode = 1 to OPTION_COUNT
+            createVoteOption(mode)
+    BlzFrameSetVisible(voteHeader, true)
+    decidingSlot = -1
+    voteClicks = CreateTrigger()
+    voteLeaves = CreateTrigger()
+    TriggerAddAction(voteClicks, function releaseClickFocus)
+    TriggerAddAction(voteClicks, function onVoteClick)
+    TriggerAddAction(voteLeaves, function onVoteLeave)
+    for mode = 1 to OPTION_COUNT
+        BlzFrameSetVisible(panels[mode], true)
+        BlzTriggerRegisterFrameEvent(voteClicks, options[mode], FRAMEEVENT_CONTROL_CLICK)
+    for slot = 0 to SLOT_COUNT - 1
+        ballot[slot] = 0
+        eligible[slot] = false
+        let p = Player(slot)
+        if GetPlayerSlotState(p) == PLAYER_SLOT_STATE_PLAYING and GetPlayerController(p) == MAP_CONTROL_USER and not IsPlayerObserver(p)
+            eligible[slot] = true
+            if GetPlayerColor(p) == PLAYER_COLOR_BLUE
+                decidingSlot = slot
+            TriggerRegisterPlayerEvent(voteLeaves, p, EVENT_PLAYER_LEAVE)
+    updateTieLabel()
+    refreshVote()
+    updateVoteClock()
+    voteTimer = CreateTimer()
+    TimerStart(voteTimer, 1., true, function advanceVote)
+
+public function restartModeVote()
+    if remaining > 0
+        return
+    votedMode = 0
+    startModeVote()
+

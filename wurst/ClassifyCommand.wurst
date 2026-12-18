@@ -1,0 +1,47 @@
+package ClassifyCommand
+
+import PixelArtClassifier
+import DrawingRace
+import Locale
+
+native paSchedule(player sender, code job) returns boolean
+native paCancel(player sender)
+native paDisplay(string result, int category, int colorId)
+native paRegister(player sender, real x, real y, code callback)
+native paReceive(player sender) returns int
+native paShow(player sender, string result)
+
+// Allocate the same Wurst object on every client. Only local work touches its pixels.
+PixelGrid localGrid
+
+function classifyCapturedField()
+    classify(localGrid, "en")
+    let result = localizedVerdict(localGrid.category, localGrid.colorId, dcLang())
+    paDisplay(result, localGrid.category, localGrid.colorId)
+
+function onBoardResult()
+    let sender = GetTriggerPlayer()
+    let value = paReceive(sender)
+    if value >= 0
+        let category = value div 13 - 1
+        if raceActive
+            if canRace(sender)
+                paShow(sender, raceWord(category))
+                recordRaceResult(sender, category)
+        else
+            let lang = dcLang()
+            paShow(sender, localizedVerdict(category, value mod 13, lang))
+
+public function registerClassification(player sender, real x, real y)
+    if localGrid == null
+        localGrid = new PixelGrid()
+    paRegister(sender, x, y, function onBoardResult)
+
+// The timer starts after this call returns, so the caller copies the field
+// before classification reads it. A repeat request leaves the current job.
+public function beginClassification(player sender) returns PixelGrid
+    if not paSchedule(sender, function classifyCapturedField)
+        return null
+    if sender != GetLocalPlayer()
+        return null
+    return localGrid

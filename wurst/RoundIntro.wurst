@@ -1,0 +1,130 @@
+package RoundIntro
+
+import Locale
+import ColorPalette
+import DrawingRace
+import PhotoMode
+import CreativeMode
+import DrawingControls
+
+constant SLOTS = 8
+constant DURATION = 5.
+constant DISTANCE = 4000.
+public boolean roundIntroActive = false
+int introMode = 0
+real introFocusX = 0.
+real introFocusY = 0.
+trigger winnerCallback
+framehandle winnerText
+timer introTimer
+unit array introArtist
+real array introReturnX
+real array introReturnY
+boolean array introWasPaused
+
+// Only local camera values; never used for synchronized game state.
+real localReturnX
+real localReturnY
+real localReturnZoom
+
+public function registerIntroArtist(player who, unit artist, real x, real y)
+    let slot = GetPlayerId(who)
+    introArtist[slot] = artist
+    introReturnX[slot] = x
+    introReturnY[slot] = y
+
+public function maintainIntroCamera()
+    if roundIntroActive
+        SetCameraPosition(introFocusX, introFocusY)
+        SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, DISTANCE, 0.)
+
+function finishRoundIntro()
+    if not roundIntroActive
+        return
+    DestroyTimer(introTimer)
+    for slot = 0 to SLOTS - 1
+        let artist = introArtist[slot]
+        if artist != null
+            PauseUnit(artist, introWasPaused[slot])
+
+    // Restore each client's own field and its pre-cinematic zoom.
+    let me = GetPlayerId(GetLocalPlayer())
+    if me >= 0 and me < SLOTS and introArtist[me] != null
+        SetCameraPosition(introReturnX[me], introReturnY[me])
+    else
+        SetCameraPosition(localReturnX, localReturnY)
+    SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, localReturnZoom, 0.)
+    EnableOcclusion(true)
+    ShowInterface(true, 0.)
+    EnableUserControl(true)
+    if me >= 0 and me < SLOTS and introArtist[me] != null
+        ClearSelection()
+        SelectUnit(introArtist[me], true)
+    roundIntroActive = false
+    if introMode == 3
+        startRace()
+    else if introMode == 2
+        creativeBeginDrawing()
+    else if introMode == 1
+        photoBeginScoring()
+        positionStandings()
+    else if introMode == -1
+        BlzFrameSetVisible(winnerText, false)
+        TriggerExecute(winnerCallback)
+        DestroyTrigger(winnerCallback)
+        winnerCallback = null
+
+public function startRoundIntro(int mode)
+    if roundIntroActive
+        return
+    introMode = mode
+    introFocusX = 0.
+    introFocusY = 0.
+    roundIntroActive = true
+    for slot = 0 to SLOTS - 1
+        let artist = introArtist[slot]
+        if artist != null
+            let who = Player(slot)
+            closeColorPalette(who)
+            clearClassification(who)
+            introWasPaused[slot] = IsUnitPaused(artist)
+            if not introWasPaused[slot]
+                IssueImmediateOrder(artist, "stop")
+                PauseUnit(artist, true)
+    if mode == 3
+        prepareRace()
+
+    // The input and interface calls are the same core natives used by
+    // Blizzard's CinematicModeExBJ. Do not reseed the synchronized RNG or
+    // change game speed, fog or audio for this multiplayer introduction.
+    localReturnX = GetCameraTargetPositionX()
+    localReturnY = GetCameraTargetPositionY()
+    localReturnZoom = GetCameraField(CAMERA_FIELD_TARGET_DISTANCE)
+    EnableUserControl(false)
+    ShowInterface(false, 0.)
+    EnableOcclusion(false)
+    maintainIntroCamera()
+
+    // A single synchronized timer is the only exit. No ESC skip trigger.
+    introTimer = CreateTimer()
+    TimerStart(introTimer, DURATION, false, function finishRoundIntro)
+
+// All simulation changes are shared; only the displayed text is localized.
+public function startWinnerIntro(int slot, code callback)
+    if roundIntroActive
+        return
+    winnerCallback = CreateTrigger()
+    TriggerAddAction(winnerCallback, callback)
+    startRoundIntro(-1)
+    introFocusX = introReturnX[slot]
+    introFocusY = introReturnY[slot]
+    maintainIntroCamera()
+    if winnerText == null
+        winnerText = BlzCreateFrameByType("TEXT", "DrawContestWinner", GAME_UI, "", 0)
+        BlzFrameSetAbsPoint(winnerText, FRAMEPOINT_TOP, 0.4, 0.54)
+        BlzFrameSetSize(winnerText, 0.7, 0.09)
+        BlzFrameSetScale(winnerText, 1.5)
+        BlzFrameSetTextAlignment(winnerText, TEXT_JUSTIFY_TOP, TEXT_JUSTIFY_CENTER)
+        BlzFrameSetEnable(winnerText, false)
+    BlzFrameSetText(winnerText, "|cffffcc55" + dcText("winner") + "|r|n|cffffffff" + GetPlayerName(Player(slot)) + "|r")
+    BlzFrameSetVisible(winnerText, true)

@@ -1,0 +1,53 @@
+Wurst desktop backend, PowerShell 7.6.9, .NET 10.0.14, SIMD lanes 8
+Java reference labels followed by desktop timings and embedding errors
+compilation finished (errors: 0, warnings: 0)
+1 blank
+2 blank
+3 red heart
+4 blue heart
+5 white dog
+6 black dog
+7 black folder
+8 white square
+9 gray folder
+10 brown folder
+11 red rectangle
+12 orange folder
+13 yellow folder
+14 green rectangle
+15 cyan rectangle
+16 blue folder
+17 purple folder
+18 pink rectangle
+19 beige folder
+20 white frog
+21 green confetti
+22 red shark
+23 red shark
+24 blue chopsticks
+ 1 blank              en          2.3 ms  max |delta| 0
+ 2 blank              kr          0.1 ms  max |delta| 0
+ 3 red heart          ru       1257.3 ms  max |delta| 0
+ 4 blue heart         es        790.1 ms  max |delta| 0
+ 5 white dog          it        795.7 ms  max |delta| 0
+ 6 black dog          fr        806.8 ms  max |delta| 0
+ 7 black folder       de        796.3 ms  max |delta| 0
+ 8 white square       ko        803.7 ms  max |delta| 0
+ 9 gray folder          KO      803.3 ms  max |delta| 0
+10 brown folder                 813.5 ms  max |delta| 0
+11 red rectangle      <null>    807.4 ms  max |delta| 0
+12 orange folder      en        798.9 ms  max |delta| 0
+13 yellow folder      kr        806.8 ms  max |delta| 0
+14 green rectangle    ru        812.7 ms  max |delta| 0
+15 cyan rectangle     es        795.0 ms  max |delta| 0
+16 blue folder        it        802.4 ms  max |delta| 0
+17 purple folder      fr        811.2 ms  max |delta| 0
+18 pink rectangle     de        806.4 ms  max |delta| 0
+19 beige folder       ko        795.3 ms  max |delta| 0
+20 white frog           KO      794.7 ms  max |delta| 0
+21 green confetti               798.1 ms  max |delta| 0
+22 red shark          <null>    793.7 ms  max |delta| 0
+23 red shark          en        773.4 ms  max |delta| 0
+24 blue chopsticks    kr        781.4 ms  max |delta| 0
+0/24 verdict mismatches, 0/11264 differing floats, max |delta| 0
+257400 translations, 11 blanks, invalid inputs and preservation passed. Cold 1257.3 ms, max warm 813.5 ms

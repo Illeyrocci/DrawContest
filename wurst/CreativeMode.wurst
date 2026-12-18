@@ -1,0 +1,9 @@
+package CreativeMode
+
+public native creativeRegister(code resetBoards, code visit, code restart)
+public native creativeStart(code intro)
+public native creativeBeginDrawing()
+public native creativeSelecting() returns boolean
+public native creativeFrozen() returns boolean
+public native creativeSubject() returns int
+public native creativeStop()

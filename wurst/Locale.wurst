@@ -1,0 +1,5 @@
+package Locale
+
+public native dcLang() returns string
+public native dcText(string key) returns string
+public native dcDetect()

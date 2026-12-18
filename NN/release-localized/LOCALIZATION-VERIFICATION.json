@@ -1,0 +1,39 @@
+{
+  "jar_sha256": "dded191a9f527d4c7c2c079c7ff5e424d3bf92a6bc851cc218e6b5fc591bfaf9",
+  "jar_bytes": 179774824,
+  "translation_coverage": {
+    "categories": 1800,
+    "languages": [
+      "kr",
+      "ru",
+      "es",
+      "it",
+      "fr",
+      "de"
+    ],
+    "category_translations": 10800,
+    "colors": 13,
+    "color_translations": 78,
+    "blank_translations": 6,
+    "reviewed_sense_overrides": 91,
+    "runtime_network_calls": 0,
+    "vocabulary_sha256": "cd44c464d7b56e1cb182745739fb59e63e595fe4eb4b815f6065c85a2f738ec8",
+    "java_source_sha256": "a3076c71e4daad3f9c0553e3bda09f5956eecaf1461562b9a19678e1108731c2",
+    "source": "Machine-translated noun glossary with reviewed object-sense overrides; generation is development-only"
+  },
+  "inference_resources": {
+    "pixelart.bin": {
+      "old": "1949465e39dc92cbb55f1b75b34391b33a030150a6c9e7ae0963697367dc9e65",
+      "new": "1949465e39dc92cbb55f1b75b34391b33a030150a6c9e7ae0963697367dc9e65",
+      "identical": true
+    },
+    "classes.txt": {
+      "old": "cd44c464d7b56e1cb182745739fb59e63e595fe4eb4b815f6065c85a2f738ec8",
+      "new": "cd44c464d7b56e1cb182745739fb59e63e595fe4eb4b815f6065c85a2f738ec8",
+      "identical": true
+    }
+  },
+  "verified_verdict_combinations": 140400,
+  "verification_log": "build/localization-verify.log",
+  "drawing_verification_log": "build/localization-drawing-test.log"
+}

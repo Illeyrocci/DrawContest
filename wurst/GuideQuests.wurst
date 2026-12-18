@@ -1,0 +1,64 @@
+package GuideQuests
+
+import Locale
+
+// Quest requirements never wrap. The description does, so the whole list lives there.
+string guideBody
+
+function resetGuide(string body)
+    guideBody = dcText(body)
+
+function addGuide(string key)
+    guideBody = guideBody + "|n|n- " + dcText(key)
+
+function publishGuide(string title, string icon)
+    let entry = CreateQuest()
+    QuestSetTitle(entry, dcText(title))
+    QuestSetDescription(entry, guideBody)
+    QuestSetIconPath(entry, icon)
+    QuestSetRequired(entry, true)
+    QuestSetDiscovered(entry, true)
+    QuestSetCompleted(entry, false)
+    QuestSetFailed(entry, false)
+
+public function createGuideQuests()
+    resetGuide("qCmdBody")
+    addGuide("qCmdClear")
+    addGuide("qCmdNoinfo")
+    addGuide("qCmdZoom")
+    addGuide("qCmdSpeed")
+    addGuide("qCmdBrush")
+    addGuide("qCmdFill")
+    addGuide("qCmdColor")
+    addGuide("qCmdSize")
+    addGuide("qCmdBlink")
+    addGuide("qCmdErase")
+    addGuide("qCmdGame")
+    publishGuide("qCmdTitle", "ReplaceableTextures\\CommandButtons\\BTNSpellBookBLS.blp")
+
+    resetGuide("qRepBody")
+    addGuide("qRepPick")
+    addGuide("qRepPhoto")
+    addGuide("qRepFail")
+    addGuide("qRepRound")
+    addGuide("qRepVote")
+    addGuide("qRepScore")
+    addGuide("qRepOverall")
+    addGuide("qRepNext")
+    publishGuide("qRepTitle", "ReplaceableTextures\\CommandButtons\\BTNSelectHeroOn.blp")
+
+    resetGuide("qClsBody")
+    addGuide("qClsEntry")
+    addGuide("qClsDraw")
+    addGuide("qClsVisit")
+    addGuide("qClsRate")
+    addGuide("qClsNext")
+    publishGuide("qClsTitle", "ReplaceableTextures\\CommandButtons\\BTNMantleOfIntelligence.blp")
+
+    resetGuide("qRaceBody")
+    addGuide("qRaceTask")
+    addGuide("qRaceCheck")
+    addGuide("qRaceClear")
+    addGuide("qRaceWord")
+    addGuide("qRaceGame")
+    publishGuide("qRaceTitle", "ReplaceableTextures\\CommandButtons\\BTNBootsOfSpeed.blp")

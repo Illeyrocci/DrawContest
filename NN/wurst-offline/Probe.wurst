@@ -1,0 +1,16 @@
+package Probe
+import PixelArtClassifier
+native reportResult(string s)
+class Grid implements PixelGrid
+    int array[3600] pixels
+    override function height() returns int
+        return 60
+    override function width(int y) returns int
+        return 60
+    override function pixel(int y, int x) returns int
+        return pixels[y*60+x]
+init
+    let input = new Grid()
+    reportResult(classify(input))
+    reportResult(classify(input, "ru"))
+    destroy input

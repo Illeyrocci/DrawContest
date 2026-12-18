@@ -1,0 +1,792 @@
+package Start
+
+import UnitIds
+import ChannelAbilityPreset
+import ClosureTimers
+import RegisterEvents
+import HashMap
+import ColorPalette
+import ClassifyCommand
+import PixelArtClassifier
+import ModeVote
+import DrawingRace
+import Locale
+import RoundIntro
+import PhotoMode
+import CreativeMode
+import GuideQuests
+
+constant TILES = 60
+constant TILE = 96.
+constant GAP = 2.
+constant CELLS = TILES * TILES
+constant PLAYERS = 8
+constant SPAN = TILES * TILE
+constant FIELD_GAP = 32. * TILE / 4. - 2. * TILE
+constant FIELD_STEP = SPAN + FIELD_GAP
+constant WHITE = "grid\\white.tga"
+constant BLACK = "grid\\black.tga"
+constant SPEED_START = 1000
+constant SPEED_STEP = 100
+constant SPEED_MIN = 300
+constant SPEED_MAX = 2000
+constant BRUSH_MIN = 1
+constant BRUSH_MAX = 5
+constant TURN_RATE = 0.6
+constant HOVER = 17.
+constant FAR_Z = 50000.
+constant ZOOM_MIN = 2000.
+constant ZOOM_MAX = 4000.
+constant WHEEL_LIMIT = 3000.
+// Local camera state only. Never use it to drive gameplay or other players' cameras.
+real previousZoom = ZOOM_MAX
+constant MODEL = "Models\\ProphetOrange.mdx"
+constant TIP_MODEL = "Models\\StaffTip.mdx"
+constant ARTISTS = [
+	"Albrecht Dürer",
+	"Caspar David Friedrich",
+	"Lucas Cranach",
+	"Hans Holbein",
+	"Matthias Grünewald",
+	"Otto Dix",
+	"Gerhard Richter",
+	"Anselm Kiefer",
+	"Paula Modersohn-Becker",
+	"Käthe Kollwitz",
+	"Max Ernst",
+	"Ernst Ludwig Kirchner",
+	"Franz Marc",
+	"August Macke",
+	"Emil Nolde",
+	"George Grosz",
+	"Hannah Höch",
+	"Joseph Beuys",
+	"Sigmar Polke",
+	"Neo Rauch",
+	"Hans Baldung",
+	"Albrecht Altdorfer",
+	"Adolph Menzel",
+	"Max Liebermann"
+]
+constant ASCII = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+constant PROPHET = compiletime(UNIT_ID_GEN.next())
+constant SPEED_UP = compiletime(ABIL_ID_GEN.next())
+constant SPEED_DOWN = compiletime(ABIL_ID_GEN.next())
+constant PAINT_TOGGLE = compiletime(ABIL_ID_GEN.next())
+constant FILL = compiletime(ABIL_ID_GEN.next())
+constant PICK_COLOR = compiletime(ABIL_ID_GEN.next())
+constant BLINK = compiletime(ABIL_ID_GEN.next())
+constant BRUSH_DOWN = compiletime(ABIL_ID_GEN.next())
+constant BRUSH_UP = compiletime(ABIL_ID_GEN.next())
+constant CLEAR_BOARD = compiletime(ABIL_ID_GEN.next())
+
+image array boardBack
+image array tileWhite
+// RGB values use board * CELLS + row * TILES + column.
+int array tileColors
+int array fillQueue
+vec2 array boardOrigin
+boolean array boardOn
+boolean array showInfo
+unit array playerArtist
+boolean array wordVotes
+boolean array gameVotes
+boolean array gameLeft
+HashMap<unit, Painter> painters = new HashMap<unit, Painter>()
+
+class Painter
+	unit self
+	effect tip
+	int speed = SPEED_START
+	int brushRadius = BRUSH_MIN
+	boolean painting = true
+	color ink = color(255, 255, 255)
+
+	construct(unit self)
+		this.self = self
+		painters.put(self, this)
+		this.setTipColor(this.ink)
+
+function Painter.setTipColor(color ink)
+	if this.tip == null
+		this.tip = addEffect(TIP_MODEL, this.self, "weapon")
+	if this.tip != null
+		this.tip.setColor(ink)
+
+@compiletime function defineProphet()
+	spell(SPEED_UP, "Быстрее", "Повысить скорость на 100. Максимум 2000.", Icons.bTNBootsOfSpeed, 0, 1, "Q", 1)
+	spell(SPEED_DOWN, "Медленнее", "Понизить скорость на 100. Минимум 300.", Icons.bTNSlow, 1, 1, "W", 1)
+	let toggle = spell(PAINT_TOGGLE, "Кисть: включена", "Остановить рисование при движении.", Icons.bTNHealOn, 0, 2, "D", 2)
+	toggle.setTooltipNormal(2, "Кисть: выключена")
+	toggle.setTooltipNormalExtended(2, "Начать рисование при движении.")
+	spell(FILL, "Заливка", "Закрасить связанную область одного цвета под художником. Для перемещения к области выключите кисть (D).", Icons.bTNHolyWater, 1, 2, "F", 1)
+	spell(PICK_COLOR, "Цвет", "Выбрать цвет заливки.", Icons.bTNScroll, 2, 1, "E", 1)
+	blink()
+	brushSizeSpell(BRUSH_DOWN, "Уменьшить кисть", Icons.bTNPotionBlueSmall, 2, "Z")
+	brushSizeSpell(BRUSH_UP, "Увеличить кисть", Icons.bTNPotionBlueBig, 3, "X")
+	spell(CLEAR_BOARD, "Очистить поле", "Очистить весь рисунок и отменить текущую проверку.", Icons.bTNDispelMagic, 2, 0, "H", 1)
+	new UnitDefinition(PROPHET, UnitIds.footman)
+		..setName("Пророк")
+		..setModelFile(MODEL)
+		..setUnitSoundSet("Medivh")
+		..setNormalAbilities(abilityList())
+		..setAttacksEnabled(0)
+		..setAcquisitionRange(0.)
+		..setFoodCost(0)
+		..setSpeedBase(SPEED_MAX)
+		..setTurnRate(TURN_RATE * SPEED_MAX / SPEED_START)
+		..setPropulsionWindowdegrees(180.)
+		..setSpeedMinimum(SPEED_MIN)
+		..setSpeedMaximum(SPEED_MAX)
+		..setMovementHeight(HOVER)
+		..setMovementHeightMinimum(HOVER)
+		..setCollisionSize(32.)
+		..setSelectionScale(1.25)
+		..setScalingValue(1.)
+		..setSightRadiusDay(1800)
+		..setSightRadiusNight(800)
+		..setAnimationCastPoint(0.)
+		..setAnimationCastBackswing(0.)
+
+function spell(int id, string name, string tip, string icon, int x, int y, string key, int levels) returns ChannelAbilityPreset
+	let spellDef = new ChannelAbilityPreset(id, levels, true)
+	spellDef.makeUnitSpell(0, 0)
+	spellDef.presetTargetTypes(Targettype.NONE)
+	spellDef.presetOption(Option.UNIQUECAST, true)
+	spellDef.setName(name)
+	spellDef.setIconNormal(icon)
+	spellDef.setHotkeyNormal(key)
+	spellDef.setButtonPositionNormalX(x)
+	spellDef.setButtonPositionNormalY(y)
+	spellDef.setTooltipNormal(1, name)
+	spellDef.setTooltipNormalExtended(1, tip)
+	return spellDef
+
+function abilityList() returns string
+	return "Amov," + rawcode(SPEED_UP) + "," + rawcode(SPEED_DOWN) + "," + rawcode(PAINT_TOGGLE) + "," + rawcode(FILL) + "," + rawcode(PICK_COLOR) + "," + rawcode(BLINK) + "," + rawcode(BRUSH_DOWN) + "," + rawcode(BRUSH_UP) + "," + rawcode(CLEAR_BOARD)
+
+function brushSizeSpell(int id, string name, string icon, int x, string key)
+	let def = spell(id, name, "", icon, x, 2, key, BRUSH_MAX)
+	for radius = BRUSH_MIN to BRUSH_MAX
+		def.setTooltipNormal(radius, name + " (" + radius.toString() + "/5)")
+		def.setTooltipNormalExtended(radius, "Текущий радиус: " + radius.toString() + ". Диапазон от 1 до 5; 1 — одна плитка.")
+
+function blink()
+	let blinkSpell = new AbilityDefinitionWardenBlink(BLINK)
+	blinkSpell.setHeroAbility(false)
+	blinkSpell.setLevels(1)
+	blinkSpell.setManaCost(1, 0)
+	blinkSpell.setCooldown(1, 0.)
+	blinkSpell.setCastRange(1, 9000.)
+	blinkSpell.setMinimumRange(1, 0.)
+	blinkSpell.setMaximumRange(1, 9000.)
+	blinkSpell.setButtonPositionNormalX(3)
+	blinkSpell.setButtonPositionNormalY(1)
+	blinkSpell.setName("Блинк")
+	blinkSpell.setIconNormal(Icons.bTNBlink)
+	blinkSpell.setHotkeyNormal("B")
+	blinkSpell.setTooltipNormal(1, "Блинк")
+	blinkSpell.setTooltipNormalExtended(1, "Телепорт в точку на расстоянии до 9000.")
+
+function rawcode(int id) returns string
+	return ascii(id div 16777216) + ascii(id div 65536) + ascii(id div 256) + ascii(id)
+
+function ascii(int value) returns string
+	let index = value mod 256 - 32
+	return ASCII.substring(index, index + 1)
+
+init
+	FogMaskEnable(false)
+	FogEnable(false)
+	SetFloatGameState(GAME_STATE_TIME_OF_DAY, 12)
+	SetTimeOfDayScale(0)
+	registerSpellEffectEvent(SPEED_UP, function onSpeedUp)
+	registerSpellEffectEvent(SPEED_DOWN, function onSpeedDown)
+	registerSpellEffectEvent(PAINT_TOGGLE, function onPaintToggle)
+	registerSpellEffectEvent(FILL, function onFill)
+	registerSpellEffectEvent(BRUSH_DOWN, function onBrushDown)
+	registerSpellEffectEvent(BRUSH_UP, function onBrushUp)
+	registerSpellEffectEvent(PICK_COLOR, function onPickColor)
+	registerSpellEffectEvent(CLEAR_BOARD, function onClearBoard)
+	registerPlayerUnitEvent(EVENT_PLAYER_UNIT_ISSUED_ORDER, function onOrdered)
+	registerPlayerUnitEvent(EVENT_PLAYER_UNIT_ISSUED_POINT_ORDER, function onOrdered)
+	registerPlayerUnitEvent(EVENT_PLAYER_UNIT_ISSUED_TARGET_ORDER, function onOrdered)
+	registerChat()
+	registerRestartVotes()
+	photoRegister(function resetDrawingBoards, function capturePhotoBoard, function celebratePhoto, function finishWinnerRound)
+	creativeRegister(function resetDrawingBoards, function visitCreativeBoard, function finishWinnerRound)
+	for i = 0 to PLAYERS - 1
+		showInfo[i] = true
+	removePlacedUnits()
+	for i = 0 to PLAYERS - 1
+		let p = players[i]
+		if p.getSlotState() != PLAYER_SLOT_STATE_PLAYING
+			skip
+		boardOn[i] = true
+		let center = boardCenter(i)
+		// The north row ends at the camera boundary. Use the gap below each field.
+		registerClassification(p, center.x, center.y - SPAN / 2. - FIELD_GAP * 0.45)
+		giveProphet(p, center)
+		placeBoard(i, center)
+	stampUnits()
+	doPeriodically(0.1) (_) ->
+		stampUnits()
+		refreshRaceButton()
+		if roundIntroActive
+			maintainIntroCamera()
+		else
+			enforceLocalZoom()
+	doAfter(0.) ->
+		dcDetect()
+		createGuideQuests()
+		createColorPalette(function onColorConfirmed)
+		registerRaceButton(function onRaceCheck)
+		startModeVote()
+		for i = 0 to PLAYERS - 1
+			players[i].setCameraField(CAMERA_FIELD_TARGET_DISTANCE, ZOOM_MAX, 0.)
+			players[i].setCameraField(CAMERA_FIELD_FARZ, FAR_Z, 0.)
+
+function onRaceCheck()
+	if roundIntroActive
+		return
+	let who = GetTriggerPlayer()
+	if canRace(who)
+		classifyField(who)
+		refreshRaceButton()
+
+function onClearBoard()
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeFrozen()
+		return
+	let artist = GetSpellAbilityUnit()
+	if painters.get(artist) != null
+		clearField(artist.getOwner())
+
+function info(player p, string text)
+	if showInfo[p.getId()]
+		p.print(text)
+
+function registerChat()
+	let chat = CreateTrigger()
+	for i = 0 to PLAYERS - 1
+		chat.registerPlayerChatEvent(players[i], "-", false)
+	chat.addAction(() -> onChat())
+
+// The worker processes frozen boards in slot order, reusing one grid.
+PixelGrid comparisonGrid
+function capturePhotoBoard()
+	if comparisonGrid == null
+		comparisonGrid = new PixelGrid()
+	captureField(photoSlot(), comparisonGrid)
+	photoSetDrawing(comparisonGrid)
+
+function resetDrawingBoards()
+	resetRoundBoards(false)
+
+// Move the artists onto the bottom edge, leaving the middle of the work
+// visible. Camera position is set once per visit, with no camera lock.
+function visitCreativeBoard()
+	let center = boardCenter(creativeSubject())
+	for slot = 0 to PLAYERS - 1
+		let artist = playerArtist[slot]
+		if artist != null and liveVoter(slot)
+			closeColorPalette(Player(slot))
+			IssueImmediateOrder(artist, "stop")
+			SetUnitX(artist, center.x + (slot * 2 - 7) * TILE)
+			SetUnitY(artist, center.y - SPAN / 2. + TILE)
+	SetCameraPosition(center.x, center.y)
+	SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, ZOOM_MAX, 0.)
+
+function afterPhotoWinner()
+	photoResults()
+
+function celebratePhoto()
+	startWinnerIntro(photoSlot(), function afterPhotoWinner)
+
+function onChat()
+	if roundIntroActive
+		return
+	let p = GetTriggerPlayer()
+	let text = GetEventPlayerChatString()
+	if text == "-word"
+		castRestartVote(p, false)
+	else if text == "-photo" and votedMode == 1
+		photoNext(p)
+	else if text == "-game"
+		castRestartVote(p, true)
+	else if text == "-clear"
+		clearMessages(p)
+	else if text == "-noinfo"
+		showInfo[p.getId()] = false
+	else if text.startsWith("-zoom ")
+		applyZoom(p, text.substring(6))
+
+function liveVoter(int slot) returns boolean
+	if slot < 0 or slot >= PLAYERS or gameLeft[slot]
+		return false
+	let p = Player(slot)
+	return GetPlayerSlotState(p) == PLAYER_SLOT_STATE_PLAYING and GetPlayerController(p) == MAP_CONTROL_USER and not IsPlayerObserver(p)
+
+function clearRestartVotes()
+	for slot = 0 to PLAYERS - 1
+		wordVotes[slot] = false
+		gameVotes[slot] = false
+
+function restartVoteCount(boolean game) returns int
+	var count = 0
+	for slot = 0 to PLAYERS - 1
+		if liveVoter(slot) and (game ? gameVotes[slot] : wordVotes[slot])
+			count++
+	return count
+
+function restartVoteThreshold() returns int
+	var count = 0
+	for slot = 0 to PLAYERS - 1
+		if liveVoter(slot)
+			count++
+	return (count + 1) div 2
+
+function announceRestart(string message)
+	for slot = 0 to PLAYERS - 1
+		if liveVoter(slot)
+			DisplayTimedTextToPlayer(Player(slot), 0., 0., 7., message)
+
+function resetRoundBoards(boolean fullRestart)
+	for slot = 0 to PLAYERS - 1
+		if boardOn[slot]
+			let p = Player(slot)
+			closeColorPalette(p)
+			clearField(p)
+			let artist = playerArtist[slot]
+			if artist != null
+				IssueImmediateOrder(artist, "stop")
+				let center = boardCenter(slot)
+				SetUnitX(artist, center.x - TILE / 2.)
+				SetUnitY(artist, center.y - TILE / 2.)
+				let painter = painters.get(artist)
+				if painter != null
+					painter.ink = color(255, 255, 255)
+					painter.setTipColor(painter.ink)
+					if fullRestart
+						painter.painting = true
+						painter.brushRadius = BRUSH_MIN
+						painter.speed = SPEED_START
+						applyMotion(artist, SPEED_START)
+						SetUnitAbilityLevel(artist, PAINT_TOGGLE, 1)
+						SetUnitAbilityLevel(artist, BRUSH_DOWN, BRUSH_MIN)
+						SetUnitAbilityLevel(artist, BRUSH_UP, BRUSH_MIN)
+				if fullRestart and p == GetLocalPlayer()
+					SetCameraPosition(center.x, center.y)
+					ClearSelection()
+					SelectUnit(artist, true)
+			if fullRestart
+				showInfo[slot] = true
+
+function finishWinnerRound()
+    clearRestartVotes()
+    creativeStop()
+    photoStop()
+    stopRace()
+    resetRoundBoards(true)
+    announceRestart("|cffffcc55" + dcText("restart") + "|r")
+    restartModeVote()
+
+function checkRestartVotes()
+	if votedMode == 0 or roundIntroActive
+		return
+	let needed = restartVoteThreshold()
+	if needed <= 0
+		return
+	// A full restart takes precedence if a departure meets both thresholds.
+	if restartVoteCount(true) >= needed
+		clearRestartVotes()
+		let winner = raceWinner()
+		if winner >= 0
+			startWinnerIntro(winner, function finishWinnerRound)
+		else
+			finishWinnerRound()
+	else if raceActive and restartVoteCount(false) >= needed
+		clearRestartVotes()
+		stopRace()
+		resetRoundBoards(false)
+		announceRestart("|cffffcc55" + dcText("newRace") + "|r")
+		startRoundIntro(3)
+
+function castRestartVote(player p, boolean game)
+	let slot = GetPlayerId(p)
+	if not liveVoter(slot) or votedMode == 0 or roundIntroActive
+		return
+	if not game and not raceActive
+		p.print(dcText("raceOnly"))
+		return
+	if game ? gameVotes[slot] : wordVotes[slot]
+		p.print(dcText("voted"))
+		return
+	if game
+		gameVotes[slot] = true
+	else
+		wordVotes[slot] = true
+	let command = game ? "-game" : "-word"
+	announceRestart("|cffffcc55" + p.getName() + "|r: " + command + " (" + I2S(restartVoteCount(game)) + "/" + I2S(restartVoteThreshold()) + ")")
+	checkRestartVotes()
+
+function onRestartVoterLeave()
+	let slot = GetPlayerId(GetTriggerPlayer())
+	if slot < 0 or slot >= PLAYERS
+		return
+	gameLeft[slot] = true
+	wordVotes[slot] = false
+	gameVotes[slot] = false
+	checkRestartVotes()
+
+function registerRestartVotes()
+	let departure = CreateTrigger()
+	for slot = 0 to PLAYERS - 1
+		if liveVoter(slot)
+			TriggerRegisterPlayerEvent(departure, Player(slot), EVENT_PLAYER_LEAVE)
+	TriggerAddAction(departure, function onRestartVoterLeave)
+function boundedZoom(real distance) returns real
+	if distance < ZOOM_MIN
+		return ZOOM_MIN
+	if distance > ZOOM_MAX
+		return ZOOM_MAX
+	return distance
+
+// The native wheel can stop at 3000 even when the map allows a larger distance.
+// Extend only the outward crossing, not every tick at the limit.
+function enforceLocalZoom()
+	let distance = GetCameraField(CAMERA_FIELD_TARGET_DISTANCE)
+	var zoom = boundedZoom(distance)
+	if zoom != distance
+		SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, zoom, 0.)
+	else if zoom >= WHEEL_LIMIT - 1. and zoom <= WHEEL_LIMIT + 1.
+		if previousZoom < WHEEL_LIMIT - 1.
+			SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, ZOOM_MAX, 0.25)
+		else if previousZoom > WHEEL_LIMIT + 1.
+			// Leave room for the next outward notch if zooming in landed on the cap.
+			zoom = WHEEL_LIMIT - 2.
+			SetCameraField(CAMERA_FIELD_TARGET_DISTANCE, zoom, 0.)
+	previousZoom = zoom
+
+function applyZoom(player p, string distance)
+	if not digits(distance)
+		return
+	let zoom = boundedZoom(distance.toInt().toReal())
+	if p == GetLocalPlayer()
+		previousZoom = zoom
+	p.setCameraField(CAMERA_FIELD_TARGET_DISTANCE, zoom, 0.)
+	p.setCameraField(CAMERA_FIELD_FARZ, FAR_Z, 0.)
+
+function digits(string text) returns boolean
+	if text.length() == 0
+		return false
+	for i = 0 to text.length() - 1
+		let c = text.substring(i, i + 1).toCharsetInt()
+		if c < 0 or c > 9
+			return false
+	return true
+
+function clearMessages(player p)
+	if localPlayer == p
+		ClearTextMessages()
+
+function slotColumn(int playerId) returns int
+	if playerId == 0 or playerId == 3 or playerId == 5
+		return -1
+	if playerId == 2 or playerId == 4 or playerId == 7
+		return 1
+	return 0
+
+function slotRow(int playerId) returns int
+	if playerId <= 2
+		return 1
+	if playerId <= 4
+		return 0
+	return -1
+
+function boardCenter(int playerId) returns vec2
+	return vec2(slotColumn(playerId) * FIELD_STEP, slotRow(playerId) * FIELD_STEP)
+
+function clearField(player p)
+	let board = p.getId()
+	if board < 0 or board >= PLAYERS or not boardOn[board]
+		return
+	clearClassification(p)
+	let white = color(255, 255, 255)
+	for i = 0 to CELLS - 1
+		let id = board * CELLS + i
+		if tileColors[id] != 16777215
+			tileWhite[id].setColor(white)
+			tileColors[id] = 16777215
+
+// Images do not expose their tint, so keep a separate RGB value per tile.
+function packColor(color ink) returns int
+	return ink.red * 65536 + ink.green * 256 + ink.blue
+
+function hexColor(int value) returns string
+	let digits = "0123456789ABCDEF"
+	var result = ""
+	var divisor = 1048576
+	for i = 0 to 5
+		let digit = (value div divisor) mod 16
+		result = result + digits.substring(digit, digit + 1)
+		divisor = divisor div 16
+	return result
+
+// Row 0 is the top of the board, independent of the board's world position.
+function captureField(int board, PixelGrid target)
+	let offset = board * CELLS
+	for y = 0 to TILES - 1
+		for x = 0 to TILES - 1
+			target.rgb[y * TILES + x] = tileColors[offset + (TILES - 1 - y) * TILES + x]
+
+function classifyField(player p)
+	let board = p.getId()
+	if board < 0 or board >= PLAYERS or not boardOn[board]
+		return
+	let grid = beginClassification(p)
+	if grid != null
+		captureField(board, grid)
+
+function onSpeedUp()
+	changeSpeed(SPEED_STEP)
+
+function onSpeedDown()
+	changeSpeed(-SPEED_STEP)
+
+function changeSpeed(int delta)
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeSelecting()
+		return
+	let prophet = GetSpellAbilityUnit()
+	let painter = painters.get(prophet)
+	if painter == null
+		return
+	var speed = painter.speed + delta
+	if speed > SPEED_MAX
+		speed = SPEED_MAX
+	if speed < SPEED_MIN
+		speed = SPEED_MIN
+	painter.speed = speed
+	applyMotion(prophet, speed)
+	info(prophet.getOwner(), dcText("speed") + ": " + speed)
+
+function onOrdered()
+	if roundIntroActive
+		return
+	if photoInputBlocked(GetTriggerPlayer()) or creativeSelecting()
+		if GetIssuedOrderId() != OrderId("stop")
+			IssueImmediateOrder(GetTriggerUnit(), "stop")
+		return
+	let prophet = GetTriggerUnit()
+	let painter = painters.get(prophet)
+	if painter == null
+		return
+	// Some hotkey presets can still issue the hidden vanilla Hold command.
+	if GetIssuedOrderId() == OrderId("holdposition") and not creativeFrozen()
+		clearField(prophet.getOwner())
+	applyMotion(prophet, painter.speed)
+
+function applyMotion(unit prophet, int speed)
+	prophet.setMoveSpeed(speed.toReal())
+	var turn = TURN_RATE
+	if speed > SPEED_START
+		turn = TURN_RATE * speed.toReal() / SPEED_START.toReal()
+	prophet.setTurnSpeed(turn)
+
+function onPaintToggle()
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeSelecting()
+		return
+	let painter = painters.get(GetSpellAbilityUnit())
+	if painter == null
+		return
+	painter.painting = not painter.painting
+	if painter.painting
+		SetUnitAbilityLevel(painter.self, PAINT_TOGGLE, 1)
+		info(painter.self.getOwner(), dcText("on"))
+	else
+		SetUnitAbilityLevel(painter.self, PAINT_TOGGLE, 2)
+		info(painter.self.getOwner(), dcText("off"))
+
+function onBrushDown()
+	changeBrushRadius(-1)
+
+function onBrushUp()
+	changeBrushRadius(1)
+
+function changeBrushRadius(int delta)
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeSelecting()
+		return
+	let painter = painters.get(GetSpellAbilityUnit())
+	if painter == null
+		return
+	let radius = painter.brushRadius + delta
+	if radius < BRUSH_MIN or radius > BRUSH_MAX
+		return
+	painter.brushRadius = radius
+	SetUnitAbilityLevel(painter.self, BRUSH_DOWN, radius)
+	SetUnitAbilityLevel(painter.self, BRUSH_UP, radius)
+	info(painter.self.getOwner(), dcText("radius") + ": " + radius)
+
+function onFill()
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeFrozen()
+		return
+	let painter = painters.get(GetSpellAbilityUnit())
+	if painter == null
+		return
+	let seed = tileAt(painter.self.getPos())
+	if seed < 0
+		return
+	if tileColors[seed] == packColor(painter.ink)
+		info(painter.self.getOwner(), dcText("same"))
+		return
+	fillRegion(seed, painter.ink)
+
+function onPickColor()
+	if roundIntroActive or photoInputBlocked(GetTriggerPlayer()) or creativeSelecting()
+		return
+	let artist = GetSpellAbilityUnit()
+	let painter = painters.get(artist)
+	if painter != null
+		openColorPalette(artist, painter.ink)
+
+function onColorConfirmed()
+	if roundIntroActive
+		return
+	let who = GetTriggerPlayer()
+	let artist = paletteConfirmedUnit(who)
+	if artist == null
+		return
+	let painter = painters.get(artist)
+	if painter != null
+		let ink = paletteConfirmedColor(who)
+		painter.ink = ink
+		painter.setTipColor(ink)
+		info(who, dcText("color") + ": #" + hexColor(packColor(ink)))
+	closeColorPalette(who)
+
+function placeBoard(int board, vec2 center)
+	let span = SPAN
+	let origin = center - vec2(span / 2., span / 2.)
+	boardOrigin[board] = origin
+	let back = createImage(BLACK, origin + vec2(span / 2., span / 2.), span, span)
+	back.wrap()
+	back.show()
+	boardBack[board] = back
+	let face = TILE - GAP
+	for y = 0 to TILES - 1
+		for x = 0 to TILES - 1
+			let pos = origin + vec2((x + 0.5) * TILE, (y + 0.5) * TILE)
+			let img = createImage(WHITE, pos, face, face)
+			img.wrap()
+			img.show()
+			let id = board * CELLS + y * TILES + x
+			tileWhite[id] = img
+			tileColors[id] = 16777215
+
+function stampUnits()
+	if roundIntroActive or photoFrozen()
+		return
+	let present = CreateGroup()
+	present.enumUnitsAll(null)
+	for u in present
+		if u.isAlive()
+			let painter = painters.get(u)
+			if painter != null
+				applyMotion(u, painter.speed)
+				if painter.painting and not creativeFrozen()
+					stamp(u.getPos(), painter.ink, painter.brushRadius)
+	present.destr()
+
+function tileAt(vec2 pos) returns int
+	for board = 0 to PLAYERS - 1
+		if boardOn[board]
+			let rel = pos - boardOrigin[board]
+			if rel.x >= 0 and rel.y >= 0 and rel.x < SPAN and rel.y < SPAN
+				let x = (rel.x / TILE).toInt()
+				let y = (rel.y / TILE).toInt()
+				return board * CELLS + y * TILES + x
+	return -1
+
+function paintTile(int id, color ink, int rgb)
+	if tileColors[id] != rgb
+		tileWhite[id].setColor(ink)
+		tileColors[id] = rgb
+
+function stamp(vec2 pos, color ink, int radius)
+	let id = tileAt(pos)
+	if id < 0
+		return
+	let offset = (id div CELLS) * CELLS
+	let cell = id - offset
+	let x = cell mod TILES
+	let y = cell div TILES
+	let rgb = packColor(ink)
+	// Radius 1 paints just the center tile. Larger brushes are circular.
+	let reach = radius - 1
+	for dy = -reach to reach
+		for dx = -reach to reach
+			let col = x + dx
+			let row = y + dy
+			if dx * dx + dy * dy <= reach * reach and col >= 0 and col < TILES and row >= 0 and row < TILES
+				paintTile(offset + row * TILES + col, ink, rgb)
+
+// Recolor on enqueue, so every tile is visited at most once.
+// Neighbor checks keep the queue on the seed board, including at its edges.
+function enqueueFill(int id, int source, color ink, int rgb, int tail) returns int
+	if tileColors[id] != source
+		return tail
+	paintTile(id, ink, rgb)
+	fillQueue[tail] = id
+	return tail + 1
+
+function fillRegion(int seed, color ink) returns int
+	if seed < 0 or seed >= PLAYERS * CELLS or not boardOn[seed div CELLS]
+		return 0
+	let source = tileColors[seed]
+	let rgb = packColor(ink)
+	if source == rgb
+		return 0
+	let offset = (seed div CELLS) * CELLS
+	var tail = enqueueFill(seed, source, ink, rgb, 0)
+	var head = 0
+	while head < tail
+		let id = fillQueue[head]
+		head++
+		let cell = id - offset
+		let x = cell mod TILES
+		let y = cell div TILES
+		if x > 0
+			tail = enqueueFill(id - 1, source, ink, rgb, tail)
+		if x < TILES - 1
+			tail = enqueueFill(id + 1, source, ink, rgb, tail)
+		if y > 0
+			tail = enqueueFill(id - TILES, source, ink, rgb, tail)
+		if y < TILES - 1
+			tail = enqueueFill(id + TILES, source, ink, rgb, tail)
+	return tail
+
+function giveProphet(player p, vec2 center)
+	let origin = center - vec2(SPAN / 2., SPAN / 2.)
+	let inset = (TILES div 2) * TILE - TILE / 2.
+	let spot = origin + vec2(inset, inset)
+	let prophet = createUnit(p, PROPHET, spot, angle(0))
+	prophet.setName(ARTISTS[p.getId()])
+	prophet.setInvulnerable(true)
+	applyMotion(prophet, SPEED_START)
+	prophet.setPropWindow(180.0.fromDeg())
+	if prophet.addAbility('Amrf')
+		prophet.removeAbility('Amrf')
+	prophet.setFlyHeight(HOVER, 0.)
+	new Painter(prophet)
+	playerArtist[p.getId()] = prophet
+	registerIntroArtist(p, prophet, center.x, center.y)
+	if p == localPlayer
+		setCameraPosition(prophet.getPos())
+		p.selectSingle(prophet)
+
+function removePlacedUnits()
+	let present = CreateGroup()
+	present.enumUnitsAll(null)
+	for u in present
+		u.remove()
+	present.destr()

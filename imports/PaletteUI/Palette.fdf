@@ -1,0 +1,53 @@
+Frame "BUTTON" "DrawContestPaletteHit" {
+    Width 0.04,
+    Height 0.025,
+    ControlStyle "AUTOTRACK",
+    ControlBackdrop "DrawContestPaletteHitFace",
+    Frame "BACKDROP" "DrawContestPaletteHitFace" {
+        SetAllPoints,
+        BackdropBackground "PaletteUI\transparent.blp",
+        BackdropBlendAll,
+    }
+}
+Frame "EDITBOX" "DrawContestPaletteEdit" {
+    Width 0.15,
+    Height 0.025,
+    DecorateFileNames,
+    FrameFont "MasterFont", 0.011, "",
+    EditBorderSize 0.004,
+    EditCursorColor 0.13 0.18 0.24,
+    ControlBackdrop "DrawContestPaletteEditFace",
+    Frame "BACKDROP" "DrawContestPaletteEditFace" {
+        SetAllPoints,
+        BackdropBackground "PaletteUI\white.blp",
+        BackdropBlendAll,
+    }
+    EditTextFrame "DrawContestPaletteEditText",
+    Frame "TEXT" "DrawContestPaletteEditText" {
+        DecorateFileNames,
+        FrameFont "MasterFont", 0.011, "",
+        FontColor 0.13 0.18 0.24,
+        FontFlags "FIXEDSIZE",
+    }
+}
+Frame "EDITBOX" "DrawContestPhotoEdit" {
+    Width 0.15,
+    Height 0.03,
+    DecorateFileNames,
+    FrameFont "MasterFont", 0.012, "",
+    EditBorderSize 0.006,
+    EditCursorColor 1.0 0.8 0.35,
+    ControlBackdrop "DrawContestPhotoEditFace",
+    Frame "BACKDROP" "DrawContestPhotoEditFace" {
+        SetAllPoints,
+        BackdropBackground "PaletteUI\dark.blp",
+        BackdropBlendAll,
+    }
+    EditTextFrame "DrawContestPhotoEditText",
+    Frame "TEXT" "DrawContestPhotoEditText" {
+        DecorateFileNames,
+        FrameFont "MasterFont", 0.012, "",
+        FontColor 1.0 0.94 0.78,
+        FontFlags "FIXEDSIZE",
+    }
+}
