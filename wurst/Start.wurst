@@ -26,10 +26,10 @@ constant FIELD_GAP = 32. * TILE / 4. - 2. * TILE
 constant FIELD_STEP = SPAN + FIELD_GAP
 constant WHITE = "grid\\white.tga"
 constant BLACK = "grid\\black.tga"
-constant SPEED_START = 1000
+constant SPEED_START = 500
 constant SPEED_STEP = 100
 constant SPEED_MIN = 300
-constant SPEED_MAX = 2000
+constant SPEED_MAX = 600
 constant BRUSH_MIN = 1
 constant BRUSH_MAX = 5
 constant TURN_RATE = 0.6
@@ -115,7 +115,7 @@ function Painter.setTipColor(color ink)
 		this.tip.setColor(ink)
 
 @compiletime function defineProphet()
-	spell(SPEED_UP, "Быстрее", "Повысить скорость на 100. Максимум 2000.", Icons.bTNBootsOfSpeed, 0, 1, "Q", 1)
+	spell(SPEED_UP, "Быстрее", "Повысить скорость на 100. Максимум 600.", Icons.bTNBootsOfSpeed, 0, 1, "Q", 1)
 	spell(SPEED_DOWN, "Медленнее", "Понизить скорость на 100. Минимум 300.", Icons.bTNSlow, 1, 1, "W", 1)
 	let toggle = spell(PAINT_TOGGLE, "Кисть: включена", "Остановить рисование при движении.", Icons.bTNHealOn, 0, 2, "D", 2)
 	toggle.setTooltipNormal(2, "Кисть: выключена")

@@ -22,7 +22,7 @@ local script=table.concat(functions,"\n")
 local function client(me,users)
     local e=setmetatable({},{__index=_G})
     local actor,chat
-    e.Start_PLAYERS,e.Start_TILE,e.Start_BRUSH_MIN,e.Start_SPEED_START=8,96,1,1000
+    e.Start_PLAYERS,e.Start_TILE,e.Start_BRUSH_MIN,e.Start_SPEED_START=8,96,1,500
     e.Start_PAINT_TOGGLE,e.Start_BRUSH_DOWN,e.Start_BRUSH_UP=1,2,3
     e.PLAYER_SLOT_STATE_PLAYING,e.MAP_CONTROL_USER=1,2
     e.ModeVote_votedMode,e.DrawingRace_raceActive,e.RoundIntro_roundIntroActive=3,true,false
@@ -41,7 +41,7 @@ local function client(me,users)
             e.Painter_ink_blue_storage[slot]=50
             e.Painter_painting_storage[slot]=false
             e.Painter_brushRadius_storage[slot]=4
-            e.Painter_speed_storage[slot]=1500
+            e.Painter_speed_storage[slot]=600
         end
     end
     e.Player=function(i) return i end
@@ -119,7 +119,7 @@ for me=0,7 do
     for p=0,7 do
         local u=c.Start_playerArtist[p]
         assert(c.cleared[p]==2 and c.Start_showInfo[p])
-        assert(c.Painter_painting_storage[p] and c.Painter_brushRadius_storage[p]==1 and c.Painter_speed_storage[p]==1000)
+        assert(c.Painter_painting_storage[p] and c.Painter_brushRadius_storage[p]==1 and c.Painter_speed_storage[p]==500)
         assert(u.levels[1]==1 and u.levels[2]==1 and u.levels[3]==1)
     end
     assert(c.selected==c.Start_playerArtist[me] and c.cameraX==me*100)
