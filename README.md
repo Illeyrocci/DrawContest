@@ -1,97 +1,106 @@
 # Draw Contest
 
-A multiplayer drawing contest map for Warcraft III, built with Wurst and Lua.
-Players draw on individual 60×60 canvases; in Race mode an embedded drawing
-classifier checks their submissions and records finishing places.
+Мультиплеерная карта для Warcraft III Reforged: до восьми игроков рисуют на своих полях и соревнуются в одном из трёх режимов. Готовая карта — `_build/Draw Contest.w3x`.
 
-## Play and build
+## Сборка w3x
 
-The current playable build is `_build/Draw Contest.w3x`. All subsequent builds
-use this same filename. The source map is `drawcontest.w3m`.
+Скрипт рассчитан на Windows. Нужны уже установленные инструменты, их нет в git:
 
-Build with the project's installed Wurst/Grill, JDK 17, Node, Python and
-PowerShell 7 toolchain:
+- [Grill / Wurst](https://wurstlang.org/) в `PATH` и каталог `%USERPROFILE%\.wurst` с `wurst-compiler` и `wurst-runtime`
+- JDK 17: переменная `JAVA_HOME` или каталог `%USERPROFILE%\.jdks\jdk17*`
+- Node.js (`node` в `PATH`)
+- локальный Python: `NN/build/python-gpu/python.exe`
+- кэш зависимостей Wurst в `_build`: папка `dependencies` и файлы `common.j`, `blizzard.j`
 
-```powershell
-pwsh -NoProfile -File NN/warcraft/Build.ps1
-pwsh -NoProfile -File NN/fast/Smoke.ps1
-```
+`_build` и `NN/build` в репозиторий не входят. Исходная карта `drawcontest.w3m` скриптом не изменяется.
 
-See [the classifier and map build guide](NN/warcraft/README.md) for game commands,
-model details, testing and packaging. Wurst configuration is in `wurst.build`,
-map logic in `wurst/`, Lua runtime in `lua/`, and game assets in `imports/`.
-The workspace folder name is independent of the name of the map.
-
-## Repeat mode (1)
-
-After the picture introduction, everyone gets five minutes to draw.
-The round ends early when at least half the active players vote with
-`-photo`. Each player gets one vote per round. The game
-freezes painting, scores all active boards and shows the highest-scoring
-field for five seconds. Tied players share a rank (1, 1, 3). The lowest slot
-among tied winners gets the camera. The overall column ranks the sum of each
-player's round places, lowest first. Players who leave are excluded.
-After six seconds of results, the next photo starts on clean boards. After
-the last photo the final table is sorted by overall rank and stays up for
-12 seconds, then the game reopens mode voting automatically.
-
-Standard pictures in `imports/Photo` are packed as single 480×480 TGA
-textures. The builder averages each 8×8 block for the 60×60 score template.
-It leaves the originals untouched and never scans the players' Public folder.
-
-For a custom photo, only the sender needs [DrawPhoto for Windows](DrawPhoto/README.md).
-Open `DrawPhoto.exe`, select a picture, save it for the game and copy its code.
-The converter finds the current user's Documents folder and writes 16 local
-preload files under `CustomMapData\DrawContest\<code>`. Use files you
-generated yourself. Enter the eight-character code on that same computer
-in Repeat mode. The code refers to a local picture, not an online service.
-
-When it is that player's turn, the game sends 960 RGB blocks over the
-synchronization channel. Each client averages the original 240×240 pixels
-in 4×4 blocks for scoring. The floor renderer subdivides regions with high
-color variation down to single pixels and merges adjacent equal colors.
-This limits the 5760×5760 floor to 14,400 images per custom photo. A timeout
-(45 game seconds) or failed checksum selects a built-in picture. Custom
-pictures need no map rebuild. Only standard photos require the refresh below.
+Из корня проекта:
 
 ```powershell
-pwsh -NoProfile -File NN/warcraft/Build.ps1 -PhotosOnly
+powershell -NoProfile -File NN/warcraft/Build.ps1
 ```
 
-## Creative mode (2)
+Подходит и Windows PowerShell 5.1, и PowerShell 7. Результат — `_build/Draw Contest.w3x`. После пересборки карту нужно запустить заново.
 
-Each active player submits one word or phrase of up to 60 characters.
-The 100-second selection ends as soon as everyone submits. A player who
-misses the deadline gets a random word from the Race dictionary.
-Prompts run in player-slot order, starting with a five-second camera shot.
+Проверка без запуска Warcraft:
 
-Everyone draws for five minutes. The artists and camera then visit each
-active player's field for 15 seconds. Movement stays available while the
-artwork is protected from edits. Rate other drawings from 1 to 10. The
-last selection during the visit counts. Self-votes and missing votes are
-excluded. Each round's results show the mean of the ratings received,
-or a no-votes label. After 12 seconds the next round starts with clean
-fields. The last round returns to mode voting automatically.
+```powershell
+powershell -NoProfile -File NN/fast/Smoke.ps1
+```
 
-## Comparing drawings
+Для прогона Lua-тестов из `Smoke.ps1` нужен PowerShell 7 (`pwsh`) и `C:\Program Files\vc\lua5.1.dll`.
 
-Import `PixelArtScore` in Wurst and call `scorePixelArt(reference, drawing)` with
-two live `PixelGrid` instances. Fill `grid.rgb[y * 60 + x]` with packed
-`0xRRGGBB` values from the top left. The call is synchronous, returns an
-integer from 0 to 100 and leaves both inputs intact. In Lua the same function
-also accepts flat arrays or 60 rows of 60 packed numbers, indexed from 0 or 1.
-The implementation is in `lua/pre_score.lua` and is included by `Pack.java`.
+Чтобы заново упаковать только встроенные фото из `imports/Photo`, когда полная сборка уже есть:
 
-One translation aligns the whole scene. Shape contributes 60 points, position
-20 (zero at a displacement of 15 cells) and color 20. Below 30 shape points,
-the latter two contributions scale down with the match. The game keeps the
-higher score from fine contour matching and a 15×15 comparison of horizontal
-and vertical contrast. This second pass tolerates simplified shading and
-shifts of up to eight pixels per axis. It awards at most 42 of the 60 shape
-points. Both passes evaluate color on the original 60×60 grids. A uniform reference
-uses whole-field color similarity. An empty white drawing scores zero unless
-the reference is also white. For multiplayer, use the same inputs on all
-clients or synchronize the result before applying it to shared game state.
+```powershell
+powershell -NoProfile -File NN/warcraft/Build.ps1 -PhotosOnly
+```
 
-Run `lua NN/warcraft/TestPixelArtScore.lua` for the standalone checks or use
-the PowerShell smoke suite above to include compiled field captures.
+Превью лобби и загрузочный экран берутся из уже собранных `war3mapMap.blp`, `FullScreen.blp` и `LoadingScreen.mdx`. Заново они собираются, только если в корне проекта лежат исходные PNG.
+
+## Как играть
+
+В лобби восемь отдельных слотов. Все открыты для людей, компьютера на красном нет. В начале все выбирают режим. Голос можно менять, пока идёт таймер. Ничья решается в пользу игрока, который стоит левее.
+
+Одинаковые кнопки во всех режимах:
+
+| Кнопка | Действие |
+| --- | --- |
+| Q / W | Скорость +100 и −100. Диапазон 300–2000. |
+| D | Рисовать при движении или только ходить. |
+| F | Залить связанную область одного цвета. Чтобы подойти к ней, выключите кисть (D). |
+| E | Цвет. Доступны все 16 777 216 цветов. Сохранённые цвета остаются до выхода из карты. |
+| Z / X | Радиус кисти от 1 до 5. 1 — одна плитка. |
+| B | Телепорт в точку на расстоянии до 9000. |
+| H | Стереть весь рисунок и отменить текущую проверку. |
+
+Команды в чат:
+
+- `-clear` — очистить свои сообщения.
+- `-noinfo` — больше не показывать сообщения о скорости и кисти.
+- `-zoom 2000` … `-zoom 4000` — расстояние камеры. Колёсико мыши тоже приближает и отдаляет.
+- `-game` — голос за возврат к выбору режима. Каждый голосует один раз, нужна хотя бы половина игроков. Во время пятисекундного вступления команда не считается. Вместе с режимом сбрасываются радиус кисти и скорость.
+
+Те же тексты лежат во вкладке заданий Warcraft и не завершаются, их можно открыть в любой момент. Язык интерфейса карты — один из семи: английский, русский, испанский, итальянский, немецкий, корейский, французский.
+
+### Повтори
+
+Нужно как можно точнее срисовать образец. Чем ближе копия, тем больше баллов.
+
+На выбор даётся 100 секунд. Можно ввести код DrawPhoto из 8 символов или нажать Random (в русской версии клиента — «Случайно»). Если готовы все, выбор заканчивается раньше. Своё фото готовит [DrawPhoto](https://github.com/Illeyrocci/DrawPhotos): программа сохраняет картинку на этом же компьютере, в игре вводится только код. Остальным игрокам программа не нужна. Неверный код или сбой передачи заменяются встроенной картинкой.
+
+Картин столько, сколько игроков. Сначала идут загруженные фото по номерам слотов, затем случайные образцы остальных. На каждую — 5 секунд просмотра и 5 минут рисования.
+
+`-photo` заканчивает рисование раньше. Один голос с игрока, нужна хотя бы половина.
+
+Когда раунд кончается, рисование замирает и рисунки сравниваются. Лучшее поле показывают 5 секунд. При равенстве место общее, камера у игрока с меньшим слотом. Столбец «Итог» складывает места за раунды: меньшая сумма лучше. Вышедшие игроки не считаются.
+
+Итоги раунда висят 6 секунд, затем следующее фото начинается на чистых полях. После последнего таблица стоит 12 секунд, и снова открывается выбор режима.
+
+### Классика
+
+Нужно нарисовать самую красивую картину на выбранную тему. Победителей выбирают игроки.
+
+100 секунд, чтобы ввести одно слово или фразу от 1 до 60 символов. Если отправили все, набор заканчивается раньше. Кто не успел, получает случайное слово из словаря гонки.
+
+Темы идут по номерам слотов. На каждую — 5 секунд показа, затем 5 минут рисования. Потом все 15 секунд смотрят каждое поле: ходить можно, менять рисунок нельзя.
+
+Чужие рисунки оцениваются от 1 до 10. Считается последняя оценка за этот просмотр. Свой рисунок оценить нельзя, пропуск не считается. В итогах — средний балл или подпись, что оценок нет. Таблица стоит 12 секунд, затем следующая тема на чистых полях. После последней темы снова открывается выбор режима.
+
+### Гонка
+
+Нужно нарисовать заданный объект раньше других. Чем быстрее верный рисунок, тем выше место.
+
+Для всех выбирается один случайный объект. Пять секунд его видно в центре карты, затем он остаётся в заголовке таблицы. Когда рисунок готов, нажмите «Проверить» слева сверху. Должно совпасть слово, цвет не важен. Места идут по порядку верных ответов, финиш у каждого один. Очистка поля убирает подпись и отменяет текущую проверку, уже занятое место сохраняется.
+
+`-word` — голос за новое случайное задание. Один голос с игрока, нужна хотя бы половина. Таблица сбрасывается, вступление идёт заново. Во время вступления команда не считается.
+
+## Как это устроено
+
+Логика карты написана на Wurst (`wurst/`) и Lua (`lua/`). У каждого игрока свой холст 60×60. Цвет кисти — обычный 24-битный RGB.
+
+Сборка компилирует Wurst через Grill, вкладывает в скрипт сеть для распознавания рисунков и упаковывает MPQ в `_build/Draw Contest.w3x`. Повторное обучение для сборки не нужно: веса уже лежат в `NN/fast/sketch.bin`.
+
+В гонке каждый клиент распознаёт только свой рисунок и отправляет номер категории. В режиме «Повтори» своё фото читает только тот компьютер, где его сохранили; дальше карта пересылает его остальным. «Классика» синхронизирует темы и оценки. Подробности классификатора, счёта и упаковки — в [NN/warcraft/README.md](NN/warcraft/README.md).
+
+Вопросы и предложения: Discord `illeyrocci`.
